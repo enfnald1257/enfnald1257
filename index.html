@@ -868,7 +868,7 @@
       ROOM_KEYS.forEach(function (r) {
         var p = savedPos[r];
         if (p && typeof p.x === 'number' && typeof p.y === 'number') {
-          pos[r] = { x: clamp(p.x, 6, 94), y: clamp(p.y, 12, 92) };
+          pos[r] = { x: clamp(p.x, 6, 94), y: clamp(p.y, 12, 86) };
         }
       });
     }
@@ -1057,6 +1057,7 @@
         publishPresence();
         pub('sync', { t: 'sync-request', from: self.id, ts: nowMs() }, false);
         flushPending();
+        swoopStale();
       });
 
       c.on('reconnect', function () {
@@ -1099,9 +1100,11 @@
           status: safeText(data.status, 60),
           room: safeRoom(data.room),
           x: clamp(typeof data.x === 'number' ? data.x : 50, 2, 98),
-          y: clamp(typeof data.y === 'number' ? data.y : 60, 8, 96),
+          y: clamp(typeof data.y === 'number' ? data.y : 60, 8, 88),
           ts: typeof data.ts === 'number' ? data.ts : nowMs()
         };
+        /* retained messages from someone who left long ago: ignore */
+        if (m.ts < nowMs() - PRESENCE_TTL) return;
         members[id] = m;
         renderTabs();
         renderStage();
@@ -1230,7 +1233,7 @@
         var unit = document.createElement('div');
         unit.className = 'pickle-unit' + (m.isMe ? ' is-me' : '');
         unit.style.left = clamp(m.x, 2, 98) + '%';
-        unit.style.top = clamp(m.y, 8, 96) + '%';
+        unit.style.top = clamp(m.y, 8, 88) + '%';
 
         var b = bubbles[m.id];
         var bubbleText = '';
@@ -1296,6 +1299,9 @@
         chk.setAttribute('tabindex', '0');
         chk.textContent = t.done ? '✓' : '';
         chk.addEventListener('click', function () { toggleTask(t.id); });
+        chk.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggleTask(t.id); }
+        });
 
         var txt = document.createElement('div');
         txt.className = 'task-text';
@@ -1476,7 +1482,7 @@
     function moveMe(room, x, y) {
       self.room = room;
       self.x = clamp(x, 6, 94);
-      self.y = clamp(y, 12, 92);
+      self.y = clamp(y, 12, 86);
       self.ts = nowMs();
       pos[room] = { x: self.x, y: self.y };
       publishPresence();
@@ -1490,7 +1496,7 @@
       var p = pos[room] || DEFAULT_POS[room];
       self.room = room;
       self.x = clamp(p.x, 6, 94);
-      self.y = clamp(p.y, 12, 92);
+      self.y = clamp(p.y, 12, 86);
       self.ts = nowMs();
       publishPresence();
       persistSoon();
