@@ -1192,16 +1192,16 @@
     /* 방마다 클레이 디오라마를 어디로 확대해 보여줄지 (s: 배율, ox/oy: 확대 중심 %) */
     var ROOM_ZOOM = {
       office: { s: 1, ox: 50, oy: 50 },
-      meeting: { s: 1.7, ox: 30, oy: 64 },
-      studio: { s: 1.75, ox: 64, oy: 47 }
+      meeting: { s: 1.65, ox: 29, oy: 59 },
+      studio: { s: 1.6, ox: 64, oy: 48 }
     };
     var ZONES = [
-      { room: 'meeting', label: '🏛️ 대회의실', x: 21, y: 55 },
-      { room: 'office', label: '🎯 지휘실', x: 45, y: 32 },
-      { room: 'studio', label: '🖥️ 작업실', x: 71, y: 41 },
-      { room: 'office', label: '☕ 라운지', x: 72, y: 76 }
+      { room: 'meeting', label: '🏛️ 대회의실', x: 27, y: 54 },
+      { room: 'office', label: '🎯 지휘실', x: 44, y: 30 },
+      { room: 'studio', label: '🖥️ 작업실', x: 65, y: 45 },
+      { room: 'office', label: '☕ 라운지', x: 69, y: 72 }
     ];
-    var DEFAULT_POS = { office: { x: 47, y: 63 }, meeting: { x: 30, y: 79 }, studio: { x: 58, y: 61 } };
+    var DEFAULT_POS = { office: { x: 49, y: 60 }, meeting: { x: 31, y: 79 }, studio: { x: 57, y: 57 } };
     var PRESENCE_TTL = 80000;
     var PRESENCE_HARD_TTL = 600000;   // 오래된 retain 메시지 무시(기기 시계 오차 10분까지 허용)
     var HEARTBEAT_MS = 20000;
@@ -1983,8 +1983,8 @@
     function updateUnit(u, m, z) {
       var b = bubbleTextFor(m);
       if (u.kind === 'clay') {
-        var sx = z.ox + (m.x - z.ox) / z.s;
-        var sy = z.oy + (m.y - z.oy) / z.s;
+        var sx = z.ox + (m.x - z.ox) * z.s;
+        var sy = z.oy + (m.y - z.oy) * z.s;
         u.el.style.left = clamp(sx, -20, 120) + '%';
         u.el.style.top = clamp(sy, -20, 120) + '%';
         u.el.style.setProperty('--k', String(z.s));
