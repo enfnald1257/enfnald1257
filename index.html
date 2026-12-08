@@ -2284,7 +2284,7 @@
         empty.className = 'empty';
         empty.textContent = chatScope === 'all'
           ? '아직 대화가 없어요. 먼저 인사해 볼까요?'
-          : ROOM_LABEL[currentRoom] + '에는 아직 대화가 없어요. 위 초대 링크를 보내 함께 시작해 보세요!';
+          : ROOM_LABEL[currentRoom] + '에는 아직 대화가 없어요. 초대 링크를 보내 함께 시작해 보세요!';
         chatListEl.appendChild(empty);
         return;
       }
@@ -2726,7 +2726,7 @@
       document.querySelectorAll('#quickStatuses .chip').forEach(function (c) {
         c.classList.toggle('active', c.getAttribute('data-status') === self.status);
       });
-      if (isWelcome) toast('환영해요, ' + name + '! 위 초대 링크로 다른 피클도 불러 보세요.');
+      if (isWelcome) toast('환영해요, ' + name + '! 초대 링크로 다른 피클도 불러 보세요.');
       else toast('내 비서를 저장했어요!');
       isWelcome = false;
     }
