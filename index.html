@@ -1014,6 +1014,7 @@
 
     var brokerIndex = 0;
     var everConnected = false;
+    var failedAttempts = 0;
 
     function connectBroker(index) {
       if (!mqttReady()) {
@@ -1022,7 +1023,7 @@
       }
       var url = BROKERS[index % BROKERS.length];
       brokerIndex = index;
-      setConn(everConnected ? 'reconnecting' : 'connecting');
+      setConn(everConnected ? 'reconnecting' : failedAttempts >= 2 ? 'offline' : 'connecting');
 
       var c;
       try {
@@ -1042,6 +1043,7 @@
       var opened = false;
       var failoverTimer = setTimeout(function () {
         if (!opened) {
+          failedAttempts++;
           try { c.end(true); } catch (e) {}
           connectBroker(index + 1);
         }
@@ -1050,6 +1052,7 @@
       c.on('connect', function () {
         opened = true;
         everConnected = true;
+        failedAttempts = 0;
         clearTimeout(failoverTimer);
         client = c;
         setConn('live');
