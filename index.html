@@ -257,6 +257,7 @@
       border-radius: 999px;
       padding: 3px;
       gap: 2px;
+      flex: 0 0 auto;
     }
     .seg button {
       border: 0; background: transparent;
@@ -264,6 +265,8 @@
       border-radius: 999px;
       padding: 6px 13px;
       font-size: 12.5px; font-weight: 800;
+      white-space: nowrap;
+      flex: 0 0 auto;
       transition: background .15s ease, color .15s ease, box-shadow .15s ease;
     }
     .seg button.active {
@@ -280,6 +283,8 @@
       color: #8A755C;
       box-shadow: var(--shadow-sm);
       display: inline-flex; align-items: center; gap: 5px;
+      flex: 0 0 auto;
+      white-space: nowrap;
     }
     .chip-toggle.on { background: #FFF7E7; border-color: #EBD3A9; color: #8B5A2B; }
     .chip-toggle.off { color: #A89985; }
@@ -292,6 +297,8 @@
       font-size: 12.5px; font-weight: 800;
       color: #6F5C45;
       box-shadow: var(--shadow-sm);
+      flex: 0 0 auto;
+      white-space: nowrap;
     }
     .badge .gdot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
 
@@ -895,6 +902,10 @@
       .banner h1 { font-size: 24px; }
       .chat-list { height: 336px; }
     }
+    @media (max-width: 560px) {
+      .tcount { display: none; }
+      .tab { padding: 8px 10px; font-size: 12px; gap: 4px; }
+    }
     @media (max-width: 420px) {
       .topbar { padding: 9px 11px 9px 9px; }
       .brand-badge { width: 44px; height: 44px; font-size: 22px; }
@@ -902,7 +913,6 @@
       .top-actions { width: 100%; }
       .top-actions .btn { flex: 1; text-align: center; }
       .pill-live { width: 100%; justify-content: center; }
-      .tab { padding: 8px 11px; font-size: 12.5px; }
       .banner h1 { font-size: 19px; }
       .card { padding: 13px; }
     }
@@ -1912,9 +1922,7 @@
       stageEl.classList.toggle('is-clay', mode === 'clay');
       stageEl.classList.toggle('motion', motion);
       $('stageHint').textContent = mode === 'clay'
-        ? (currentRoom === 'office'
-            ? '바닥을 누르면 내 비서가 그 자리로 걸어가요 · 구역 이름을 누르면 방이 바뀌어요'
-            : '바닥을 누르면 내 비서가 그 자리로 걸어가요 · 왼쪽 위 탭에서 방을 옮길 수 있어요')
+        ? '바닥을 누르면 내 비서가 걸어가요'
         : '바닥을 탭하면 내 피클이 걸어가요';
       updateWelcomeConn();
     }
