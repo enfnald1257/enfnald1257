@@ -2103,6 +2103,10 @@
 
     window.addEventListener('online', function () {
       setConn(everConnected ? 'reconnecting' : 'connecting');
+      if (!mqttReady() && window.__mqttLoad && window.__mqttLoad.failed) {
+        bootAt = nowMs();
+        if (window.__pkLoadMqtt) window.__pkLoadMqtt();
+      }
       if (client && client.reconnect) { try { client.reconnect(); } catch (e) {} }
       else connectBroker(mqttReady() ? brokerIndex : 0);
       requestSync(true);
