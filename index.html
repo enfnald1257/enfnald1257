@@ -688,7 +688,7 @@
     var ROOM_TITLE = { office: '🏢 오피스 맵 전체', meeting: '🗣️ 회의실', studio: '💻 작업실' };
     var CONSONANTS = ['ㅅ', 'ㄱ', 'ㄴ', 'ㄷ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
     var COLORS = ['#7C5CFF', '#10B981', '#F97316', '#3B82F6', '#EC4899', '#EAB308', '#14B8A6', '#EF4444'];
-    var DEFAULT_POS = { office: { x: 50, y: 62 }, meeting: { x: 50, y: 72 }, studio: { x: 50, y: 72 } };
+    var DEFAULT_POS = { office: { x: 50, y: 62 }, meeting: { x: 50, y: 79 }, studio: { x: 50, y: 58 } };
     var PRESENCE_TTL = 80000;
     var HEARTBEAT_MS = 20000;
     var BUBBLE_MS = 9000;
@@ -863,7 +863,7 @@
     var initialRoom = safeRoom(new URLSearchParams(window.location.search).get('room'));
     if (!new URLSearchParams(window.location.search).get('room')) initialRoom = 'office';
 
-    var pos = { office: { x: 50, y: 62 }, meeting: { x: 50, y: 72 }, studio: { x: 50, y: 72 } };
+    var pos = { office: { x: 50, y: 62 }, meeting: { x: 50, y: 79 }, studio: { x: 50, y: 58 } };
     if (savedPos && typeof savedPos === 'object') {
       ROOM_KEYS.forEach(function (r) {
         var p = savedPos[r];
