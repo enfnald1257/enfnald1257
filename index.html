@@ -6,9 +6,19 @@
   <title>SM 합동 비서실 · 픽셀 오피스</title>
   <meta name="description" content="SM 합동 비서실 — 초대 링크만 열면 바로 입장. 오피스 맵 · 회의실 · 작업실에서 다른 피클들과 실시간으로 함께 써요." />
   <meta name="theme-color" content="#e9e4d8" />
-  <meta property="og:title" content="SM 합동 비서실 · 픽셀 오피스" />
-  <meta property="og:description" content="링크만 열면 바로 입장! 오피스 맵 · 회의실 · 작업실에서 다른 피클들과 실시간으로 함께 써요." />
   <meta property="og:type" content="website" />
+  <meta property="og:title" content="SM 합동 비서실 · 픽셀 회의실" />
+  <meta property="og:description" content="링크를 눌러 회의실에 입장하세요! 실시간 톡 · 공동 화이트보드" />
+  <meta property="og:image" content="https://enfnald1257.github.io/enfnald1257/og-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="SM 합동 비서실 픽셀 회의실 미리보기" />
+  <meta property="og:url" content="https://enfnald1257.github.io/enfnald1257/?room=meeting" />
+  <meta property="og:site_name" content="SM 합동 비서실" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="SM 합동 비서실 · 픽셀 회의실" />
+  <meta name="twitter:description" content="링크를 눌러 회의실에 입장하세요! 실시간 톡 · 공동 화이트보드" />
+  <meta name="twitter:image" content="https://enfnald1257.github.io/enfnald1257/og-preview.png" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css" />
   <style>
@@ -453,6 +463,60 @@
     .chat-row.mine .chat-bubble { background: var(--accent); color: #fff; }
     .chat-time { font-size: 9px; color: var(--muted); }
     .chat-row.mine .chat-time { text-align: right; }
+
+    /* photo (kakaotalk image bubble) */
+    .chat-bubble.is-img {
+      padding: 3px;
+      background: var(--surface);
+      line-height: 0;
+      cursor: zoom-in;
+    }
+    .chat-row.mine .chat-bubble.is-img { background: var(--accent-soft); }
+    .chat-bubble.is-img img {
+      display: block;
+      max-width: 210px;
+      max-height: 240px;
+      width: auto; height: auto;
+      border: 1px solid var(--border);
+      image-rendering: auto;
+      background: var(--surface-soft);
+    }
+    .chat-row.mine .chat-bubble.is-img img { border-color: rgba(0, 0, 0, .25); }
+    .photo-btn {
+      flex: 0 0 auto;
+      border: 2px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--text);
+      font-family: inherit; font-size: 15px;
+      padding: 0 9px;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      line-height: 1;
+    }
+    .photo-btn:hover { background: var(--accent-soft); }
+    .photo-btn:active { transform: translate(1px, 1px); box-shadow: none; }
+    .photo-btn.is-busy { opacity: .5; cursor: progress; }
+
+    .lightbox {
+      position: fixed; inset: 0; z-index: 90;
+      background: rgba(0, 0, 0, .82);
+      display: none; place-items: center; padding: 18px;
+      cursor: zoom-out;
+    }
+    .lightbox.open { display: grid; }
+    .lightbox img {
+      max-width: min(92vw, 720px);
+      max-height: 84vh;
+      border: 3px solid #fbf8f1;
+      box-shadow: 6px 6px 0 rgba(0, 0, 0, .5);
+      background: #fbf8f1;
+    }
+    .lightbox-close {
+      position: absolute; top: 14px; right: 14px;
+      border: 2px solid #fbf8f1; background: #2a2833; color: #fbf8f1;
+      font-family: inherit; font-size: 15px; font-weight: 700;
+      padding: 6px 10px; cursor: pointer;
+    }
     .chat-new {
       align-self: center;
       border: 2px solid var(--border);
@@ -621,6 +685,8 @@
           <div class="chat-list" id="chatList"></div>
 
           <form class="input-row" id="chatForm">
+            <button class="photo-btn" id="photoBtn" type="button" aria-label="사진 보내기" title="사진 보내기">📷</button>
+            <input type="file" id="chatPhoto" accept="image/*" style="display:none" />
             <input class="input" id="chatInput" placeholder="이 방에 있는 피클들에게 한마디…" maxlength="200" autocomplete="off" />
             <button class="btn btn-primary" type="submit">전송</button>
           </form>
@@ -673,6 +739,11 @@
     </div>
   </div>
 
+  <div class="lightbox" id="lightbox" role="dialog" aria-label="사진 크게 보기">
+    <button class="lightbox-close" id="lightboxClose" type="button" aria-label="닫기">✕ 닫기</button>
+    <img id="lightboxImg" alt="채팅 사진" />
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js" onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js';document.head.appendChild(s);"></script>
@@ -693,6 +764,10 @@
     var HEARTBEAT_MS = 20000;
     var BUBBLE_MS = 9000;
     var MAX_CHAT = 300;
+    var MAX_IMG_CHARS = 300000;      // ~220KB base64 상한 (전송·저장 안전선)
+    var IMG_MAX_W = 360;             // 카톡 사진처럼 보낼 때 최대 너비
+    var IMG_QUALITY = 0.72;
+    var IMG_BUDGET = 900000;         // localStorage에 남기는 사진 base64 총량
     var LS_PROFILE = 'pickleOffice.profile.v1';
     var LS_STATE = 'pickleOffice.state.v1';
     var LS_POS = 'pickleOffice.pos.v1';
@@ -734,6 +809,13 @@
     }
     function safeRoom(v) {
       return ROOM_KEYS.indexOf(v) >= 0 ? v : 'office';
+    }
+    /* data:image/… 만 허용 (XSS 방지: svg/data:text/html 등 차단) */
+    function safeImageData(v) {
+      if (typeof v !== 'string') return '';
+      if (v.length > MAX_IMG_CHARS) return '';
+      if (!/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(v)) return '';
+      return v;
     }
     function timeLabel(ts) {
       var d = new Date(ts || nowMs());
@@ -919,33 +1001,52 @@
     }
 
     function addMessage(m, silent) {
-      if (!m || typeof m.text !== 'string') return false;
+      if (!m || (typeof m.text !== 'string' && typeof m.img !== 'string')) return false;
       var item = {
         id: typeof m.id === 'string' ? m.id : uid('m'),
         clientId: typeof m.clientId === 'string' ? m.clientId : 'unknown',
         name: safeText(m.name, 16) || '피클',
         consonant: safeConsonant(m.consonant),
         color: safeColor(m.color),
-        text: safeText(m.text, 200),
+        text: safeText(typeof m.text === 'string' ? m.text : '', 200),
+        img: safeImageData(m.img),
         room: safeRoom(m.room),
         ts: typeof m.ts === 'number' ? m.ts : nowMs()
       };
-      if (!item.text) return false;
+      if (!item.text && !item.img) return false;
       for (var i = 0; i < messages.length; i++) { if (messages[i].id === item.id) return false; }
       messages.push(item);
       messages.sort(function (a, b) { return a.ts - b.ts; });
       if (messages.length > MAX_CHAT) messages = messages.slice(messages.length - MAX_CHAT);
       if (!silent) {
-        bubbles[item.clientId] = { text: item.text, at: nowMs(), kind: 'chat' };
+        bubbles[item.clientId] = { text: item.img ? '📷 사진' : item.text, at: nowMs(), kind: 'chat' };
       }
       return true;
+    }
+
+    /* 사진은 최근 것부터 IMG_BUDGET 안에서만 브라우저에 남기고, 오래된 사진은 글자로 바꿔 남깁니다 */
+    function storageMessages() {
+      var slice = messages.slice(-80);
+      var budget = IMG_BUDGET;
+      var out = [];
+      for (var i = slice.length - 1; i >= 0; i--) {
+        var m = slice[i];
+        if (!m.img) { out.unshift(m); continue; }
+        if (m.img.length <= budget) {
+          budget -= m.img.length;
+          out.unshift({ id: m.id, clientId: m.clientId, name: m.name, consonant: m.consonant, color: m.color, text: m.text, img: m.img, room: m.room, ts: m.ts });
+        } else {
+          out.unshift({ id: m.id, clientId: m.clientId, name: m.name, consonant: m.consonant, color: m.color, text: m.text || '📷 사진', room: m.room, ts: m.ts });
+        }
+      }
+      return out;
     }
 
     function persist() {
       lsSet(LS_PROFILE, { name: self.name, consonant: self.consonant, color: self.color, status: self.status });
       lsSet(LS_STATE, {
         tasks: tasks.filter(function (t) { return !t.deleted; }),
-        messages: messages.slice(-80)
+        messages: storageMessages()
       });
       lsSet(LS_POS, pos);
     }
@@ -1140,7 +1241,10 @@
             pub('sync', {
               t: 'sync-reply', to: data.from,
               tasks: tasks.filter(function (t) { return !t.deleted; }),
-              messages: messages.slice(-40),
+              messages: messages.slice(-40).map(function (m) {
+                if (!m.img) return m;
+                return { id: m.id, clientId: m.clientId, name: m.name, consonant: m.consonant, color: m.color, text: m.text || '📷 사진', room: m.room, ts: m.ts };
+              }),
               ts: nowMs()
             }, false);
           }, delay);
@@ -1420,7 +1524,18 @@
 
         var bubble = document.createElement('div');
         bubble.className = 'chat-bubble';
-        bubble.textContent = msg.text;
+        if (msg.img) {
+          bubble.className += ' is-img';
+          var photo = document.createElement('img');
+          photo.src = msg.img;
+          photo.alt = msg.name + '님이 보낸 사진';
+          photo.loading = 'lazy';
+          photo.decoding = 'async';
+          photo.addEventListener('click', function () { openLightbox(msg.img); });
+          bubble.appendChild(photo);
+        } else {
+          bubble.textContent = msg.text;
+        }
         col.appendChild(bubble);
 
         var time = document.createElement('div');
@@ -1538,6 +1653,95 @@
       scheduleBubbleCleanup();
       pub('chat', { t: 'msg', msg: msg }, false);
       persistSoon();
+    }
+
+    /* ---------- 카톡처럼 사진 보내기 ---------- */
+    var photoBusy = false;
+
+    function compressPhoto(file, done) {
+      if (!file || !/^image\//.test(file.type || '')) { done('이미지 파일만 보낼 수 있어요'); return; }
+      if (file.size > 15 * 1024 * 1024) { done('사진이 너무 커요 (15MB 이하만 보낼 수 있어요)'); return; }
+      var reader = new FileReader();
+      reader.onerror = function () { done('사진을 읽지 못했어요'); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = function () { done('사진을 열지 못했어요'); };
+        img.onload = function () {
+          try {
+            var srcW = img.naturalWidth || img.width || IMG_MAX_W;
+            var srcH = img.naturalHeight || img.height || IMG_MAX_W;
+            var scale = Math.min(1, IMG_MAX_W / srcW);
+            var w = Math.max(1, Math.round(srcW * scale));
+            var h = Math.max(1, Math.round(srcH * scale));
+            var canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            var ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            var q = IMG_QUALITY;
+            var data = canvas.toDataURL('image/jpeg', q);
+            while (data.length > 60000 && q > 0.4) {
+              q = Math.round((q - 0.08) * 100) / 100;
+              data = canvas.toDataURL('image/jpeg', q);
+            }
+            if (data.length > MAX_IMG_CHARS) { done('사진을 줄이지 못했어요. 다른 사진으로 해보세요'); return; }
+            done(null, data);
+          } catch (e) { done('사진을 처리하지 못했어요'); }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function sendPhoto(file) {
+      if (photoBusy) return;
+      photoBusy = true;
+      var btn = $('photoBtn');
+      if (btn) btn.classList.add('is-busy');
+      compressPhoto(file, function (err, data) {
+        photoBusy = false;
+        if (btn) btn.classList.remove('is-busy');
+        if (err) { toast(err); return; }
+        var msg = {
+          id: uid('m'),
+          clientId: self.id,
+          name: self.name,
+          consonant: self.consonant,
+          color: self.color,
+          text: '',
+          img: data,
+          room: currentRoom,
+          ts: nowMs()
+        };
+        if (!addMessage(msg, true)) { toast('사진을 보낼 수 없어요'); return; }
+        bubbles[self.id] = { text: '📷 사진', at: nowMs(), kind: 'chat' };
+        if (chatScope === 'all' || msg.room === currentRoom) {
+          renderChat();
+          chatListEl.scrollTop = chatListEl.scrollHeight;
+        }
+        renderStage();
+        scheduleBubbleCleanup();
+        pub('chat', { t: 'msg', msg: msg }, false);
+        persistSoon();
+        toast('사진을 보냈어요 📷');
+      });
+    }
+
+    function openLightbox(src) {
+      var box = $('lightbox');
+      var safe = safeImageData(src);
+      if (!box || !safe) return;
+      $('lightboxImg').src = safe;
+      box.classList.add('open');
+    }
+
+    function closeLightbox() {
+      var box = $('lightbox');
+      if (!box) return;
+      box.classList.remove('open');
+      $('lightboxImg').removeAttribute('src');
     }
 
     function addTask() {
@@ -1693,6 +1897,17 @@
     $('taskForm').addEventListener('submit', function (e) { e.preventDefault(); addTask(); });
     $('chatForm').addEventListener('submit', function (e) { e.preventDefault(); sendChat(); });
 
+    $('photoBtn').addEventListener('click', function () { $('chatPhoto').click(); });
+    $('chatPhoto').addEventListener('change', function (e) {
+      var file = e.target.files && e.target.files[0];
+      try { e.target.value = ''; } catch (err) {}
+      if (file) sendPhoto(file);
+    });
+
+    $('lightbox').addEventListener('click', function (e) {
+      if (e.target === $('lightbox') || e.target.id === 'lightboxImg' || e.target.id === 'lightboxClose') closeLightbox();
+    });
+
     $('chatFilter').addEventListener('click', function (e) {
       var seg = e.target.closest('.seg');
       if (!seg) return;
@@ -1717,6 +1932,10 @@
     });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && modalEl.classList.contains('open') && !isWelcome) modalEl.classList.remove('open');
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeLightbox();
     });
 
     window.addEventListener('online', function () {
