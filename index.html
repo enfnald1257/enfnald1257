@@ -1182,7 +1182,7 @@
     /* 방마다 클레이 디오라마를 어디로 확대해 보여줄지 (s: 배율, ox/oy: 확대 중심 %) */
     var ROOM_ZOOM = {
       office: { s: 1, ox: 50, oy: 50 },
-      meeting: { s: 1.85, ox: 28, oy: 63 },
+      meeting: { s: 1.7, ox: 30, oy: 64 },
       studio: { s: 1.75, ox: 64, oy: 47 }
     };
     var ZONES = [
@@ -1191,7 +1191,7 @@
       { room: 'studio', label: '🖥️ 작업실', x: 71, y: 41 },
       { room: 'office', label: '☕ 라운지', x: 72, y: 76 }
     ];
-    var DEFAULT_POS = { office: { x: 47, y: 63 }, meeting: { x: 31, y: 71 }, studio: { x: 63, y: 54 } };
+    var DEFAULT_POS = { office: { x: 47, y: 63 }, meeting: { x: 30, y: 79 }, studio: { x: 58, y: 61 } };
     var PRESENCE_TTL = 80000;
     var PRESENCE_HARD_TTL = 600000;   // 오래된 retain 메시지 무시(기기 시계 오차 10분까지 허용)
     var HEARTBEAT_MS = 20000;
@@ -1892,8 +1892,6 @@
         var n = list.filter(function (m) { return m.room === r; }).length;
         var el = $('count-' + r);
         if (el) el.textContent = String(n);
-        var tab = document.querySelector('.tab[data-tab="' + r + '"]');
-        if (tab) tab.title = ROOM_LABEL[r] + ' ' + n + '명';
       });
       var rooms = ROOM_KEYS.filter(function (r) {
         return list.some(function (m) { return m.room === r; });
@@ -1914,7 +1912,9 @@
       stageEl.classList.toggle('is-clay', mode === 'clay');
       stageEl.classList.toggle('motion', motion);
       $('stageHint').textContent = mode === 'clay'
-        ? '바닥을 누르면 내 비서가 그 자리로 걸어가요 · 구역 이름을 누르면 방이 바뀌어요'
+        ? (currentRoom === 'office'
+            ? '바닥을 누르면 내 비서가 그 자리로 걸어가요 · 구역 이름을 누르면 방이 바뀌어요'
+            : '바닥을 누르면 내 비서가 그 자리로 걸어가요 · 왼쪽 위 탭에서 방을 옮길 수 있어요')
         : '바닥을 탭하면 내 피클이 걸어가요';
       updateWelcomeConn();
     }
@@ -2024,6 +2024,7 @@
         b.textContent = z.label;
         b.addEventListener('click', function (ev) {
           ev.stopPropagation();
+          if (z.room === currentTab) { toast('지금 ' + ROOM_LABEL[z.room] + '에 있어요 · 바닥을 눌러 이동해 보세요'); return; }
           switchTab(z.room);
         });
         zoneLabelsEl.appendChild(b);
@@ -2036,13 +2037,13 @@
 
       if (isClay) {
         clayWorldEl.hidden = false;
-        roomSvgEl.hidden = true;
+        roomSvgEl.setAttribute('hidden', '');
         roomSvgEl.innerHTML = '';
         clayWorldEl.style.transformOrigin = z.ox + '% ' + z.oy + '%';
         clayWorldEl.style.transform = 'scale(' + z.s + ')';
       } else {
         clayWorldEl.hidden = true;
-        roomSvgEl.hidden = false;
+        roomSvgEl.removeAttribute('hidden');
         roomSvgEl.innerHTML = ROOM_SVG[currentRoom] || ROOM_SVG.office;
       }
       renderZoneLabels(isClay && currentTab !== 'status' && currentTab !== 'note' && z.s === 1);
