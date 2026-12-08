@@ -604,6 +604,22 @@
     }
     .offline-bar.show { display: block; }
 
+    .broker-bar {
+      display: none;
+      align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px;
+      font-size: 11px; font-weight: 700;
+      padding: 6px 9px;
+      border: 2px solid var(--border);
+      background: var(--accent-soft);
+      text-align: center;
+    }
+    .broker-bar.show { display: flex; }
+    .broker-bar button {
+      font: inherit; font-weight: 700; cursor: pointer;
+      border: 2px solid var(--border); background: var(--surface); color: var(--text);
+      padding: 2px 8px;
+    }
+
     .footnote { font-size: 10px; color: var(--muted); text-align: center; line-height: 1.6; }
     .footnote a { color: var(--muted); }
   </style>
@@ -611,6 +627,10 @@
 <body>
   <div class="app">
     <div class="offline-bar" id="offlineBar">오프라인 상태예요. 내 화면은 그대로 보이고, 연결되면 자동으로 다시 맞춰져요.</div>
+    <div class="broker-bar" id="brokerBar">
+      <span id="brokerBarText">연결 상태를 확인하는 중이에요…</span>
+      <button id="brokerRetryBtn" type="button">다시 연결</button>
+    </div>
 
     <header class="topbar">
       <div class="brand">
@@ -618,7 +638,7 @@
         <div class="brand-text">
           <div class="brand-title">SM 합동 비서실</div>
           <div class="brand-sub">
-            <span class="conn-pill is-connecting" id="connPill"><span class="dot"></span><span id="connText">연결 중…</span></span>
+            <span class="conn-pill is-connecting" id="connPill" title="실시간 연결 상태"><span class="dot"></span><span id="connText">연결 중…</span></span>
             <span id="memberCountText">0명 근무 중</span>
           </div>
         </div>
@@ -695,7 +715,7 @@
     </main>
 
     <p class="footnote">
-      같은 링크를 연 피클끼리 실시간으로 함께 움직여요 · 무료 MQTT(EMQX / HiveMQ) 공개 브로커 사용, 별도 가입 없음<br />
+      같은 링크를 연 피클끼리 실시간으로 함께 움직여요 · 무료 MQTT 공개 브로커(A·EMQX 우선, B·HiveMQ 대체) · 별도 가입 없음<br />
       회의실 바로가기: <span id="footLink"></span>
     </p>
   </div>
@@ -715,6 +735,7 @@
         <div>
           <div style="font-size:12px;font-weight:700" id="previewName">SM</div>
           <div class="preview-note">이 모습으로 비서실에 나와요</div>
+          <div class="preview-note" id="welcomeHint" style="display:none"></div>
         </div>
       </div>
 
@@ -746,14 +767,54 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js" onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js';document.head.appendChild(s);"></script>
+  <script>
+  /* mqtt.js 로더: unpkg → jsdelivr → cdnjs 순서로 폴백하며, 실패하면 상태를 남겨 화면에서 안내한다. */
+  (function () {
+    var sources = [
+      'https://unpkg.com/mqtt@5/dist/mqtt.min.js',
+      'https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.1/mqtt.min.js'
+    ];
+    window.__mqttLoad = { ok: false, failed: false, src: '', tried: [] };
+    function loadFrom(i) {
+      var st = window.__mqttLoad;
+      if (i >= sources.length) { st.failed = true; return; }
+      st.failed = false;
+      st.tried.push(sources[i]);
+      var s = document.createElement('script');
+      s.src = sources[i];
+      s.async = true;
+      s.onload = function () {
+        if (typeof window.mqtt !== 'undefined' && window.mqtt && window.mqtt.connect) {
+          st.ok = true; st.failed = false; st.src = sources[i]; return;
+        }
+        loadFrom(i + 1);
+      };
+      s.onerror = function () { try { s.remove(); } catch (e) {} loadFrom(i + 1); };
+      document.head.appendChild(s);
+    }
+    window.__pkLoadMqtt = function () {
+      window.__mqttLoad = { ok: false, failed: false, src: '', tried: [] };
+      loadFrom(0);
+    };
+    window.__pkLoadMqtt();
+  })();
+  </script>
   <script>
   (function () {
     'use strict';
 
     /* ================= constants ================= */
     var BASE = 'pickle-office/enfnald1257/v1';
-    var BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+    /* 1순위 EMQX, 2순위 HiveMQ. 둘 다 8084/8884 wss(공개)만 제공해서 443 대안이 없다.
+       대체 브로커로 붙으면 상단에 어느 브로커인지 표시한다(서로 다른 브로커에 있으면 만나지 못하므로). */
+    var BROKERS = [
+      { name: 'EMQX', tag: 'A·EMQX', url: 'wss://broker.emqx.io:8084/mqtt' },
+      { name: 'HiveMQ', tag: 'B·HiveMQ', url: 'wss://broker.hivemq.com:8884/mqtt' }
+    ];
+    var BROKER_CONNECT_TIMEOUT = 8000;
+    var BROKER_MAX_TRIES = 2;
+    var MQTT_LOAD_LIMIT_MS = 30000;
     var ROOM_KEYS = ['office', 'meeting', 'studio'];
     var ROOM_LABEL = { office: '오피스', meeting: '회의실', studio: '작업실' };
     var ROOM_TITLE = { office: '🏢 오피스 맵 전체', meeting: '🗣️ 회의실', studio: '💻 작업실' };
@@ -761,6 +822,7 @@
     var COLORS = ['#7C5CFF', '#10B981', '#F97316', '#3B82F6', '#EC4899', '#EAB308', '#14B8A6', '#EF4444'];
     var DEFAULT_POS = { office: { x: 50, y: 62 }, meeting: { x: 50, y: 79 }, studio: { x: 50, y: 58 } };
     var PRESENCE_TTL = 80000;
+    var PRESENCE_HARD_TTL = 600000;   // 오래된 retain 메시지 무시(기기 시계 오차 10분까지 허용)
     var HEARTBEAT_MS = 20000;
     var BUBBLE_MS = 9000;
     var MAX_CHAT = 300;
@@ -1057,11 +1119,42 @@
     }
 
     /* ================= MQTT ================= */
+    function brokerInfo(idx) {
+      return BROKERS[Math.abs(idx || 0) % BROKERS.length];
+    }
+
+    function updateWelcomeConn() {
+      var hint = $('welcomeHint');
+      if (!hint) return;
+      var info = brokerInfo(brokerIndex);
+      var others = Object.keys(members).length;
+      var text;
+      if (connState === 'live') text = '🟢 실시간 연결됨 · ' + info.tag + (others ? ' · 함께 ' + (others + 1) + '명' : ' · 아직 나 혼자');
+      else if (connState === 'connecting' || connState === 'reconnecting') text = '🟡 실시간 연결 중… (' + info.tag + ')';
+      else text = '🔴 오프라인 — 연결되면 자동으로 다시 시도해요';
+      hint.textContent = text;
+    }
+
     function setConn(state) {
       connState = state;
+      var info = brokerInfo(brokerIndex);
       connPill.className = 'conn-pill ' + (state === 'live' ? 'is-live' : state === 'connecting' ? 'is-connecting' : 'is-offline');
-      connText.textContent = state === 'live' ? '실시간 연결됨' : state === 'connecting' ? '연결 중…' : state === 'reconnecting' ? '재연결 중…' : '오프라인';
+      var label;
+      if (state === 'live') label = '실시간 연결됨 · ' + info.tag;
+      else if (state === 'connecting') label = '연결 중… (' + info.tag + ')';
+      else if (state === 'reconnecting') label = '재연결 중… (' + info.tag + ')';
+      else label = '오프라인 (' + info.tag + ')';
+      connText.textContent = label;
+      connPill.title = '실시간 연결 상태 · 브로커 ' + info.tag + ' (' + info.url + ')';
       $('offlineBar').classList.toggle('show', state === 'offline');
+
+      var fallback = (state === 'live' && brokerIndex !== 0);
+      $('brokerBar').classList.toggle('show', fallback);
+      if (fallback) {
+        $('brokerBarText').textContent = '대체 브로커 ' + info.tag + '로 연결됐어요. 다른 피클이 안 보이면 서로 다른 브로커에 있을 수 있어요 — 모두 A·EMQX로 맞춰 주세요.';
+        $('brokerRetryBtn').textContent = 'A·EMQX로 다시 연결';
+      }
+      updateWelcomeConn();
     }
 
     function mqttReady() {
@@ -1077,10 +1170,8 @@
           return true;
         } catch (e) { /* fall through to queue */ }
       }
-      if (!retain) {
-        pending.push({ topic: topic, payload: payload });
-        if (pending.length > 80) pending.shift();
-      }
+      pending.push({ topic: topic, payload: payload, retain: !!retain });
+      if (pending.length > 120) pending.shift();
       return false;
     }
 
@@ -1089,7 +1180,7 @@
       var queue = pending.slice();
       pending.length = 0;
       queue.forEach(function (item) {
-        try { client.publish(BASE + '/' + item.topic, item.payload, { qos: 0, retain: false }); } catch (e) {}
+        try { client.publish(BASE + '/' + item.topic, item.payload, { qos: 0, retain: !!item.retain }); } catch (e) {}
       });
     }
 
@@ -1116,52 +1207,95 @@
     var brokerIndex = 0;
     var everConnected = false;
     var failedAttempts = 0;
+    var bootAt = nowMs();
+    var connectingClient = null;
+    var lastSyncAt = 0;
+
+    function requestSync(force) {
+      if (!force && nowMs() - lastSyncAt < 6000) return;
+      lastSyncAt = nowMs();
+      pub('sync', { t: 'sync-request', from: self.id, ts: nowMs() }, false);
+    }
+
+    function showLoadError() {
+      connState = 'offline';
+      connPill.className = 'conn-pill is-offline';
+      connText.textContent = '오프라인 (연결 엔진 로드 실패)';
+      connPill.title = '실시간 연결 엔진(mqtt.js)을 불러오지 못했어요.';
+      $('offlineBar').classList.add('show');
+      $('brokerBar').classList.add('show');
+      $('brokerBarText').textContent = '실시간 연결 엔진(mqtt.js)을 불러오지 못했어요. 네트워크를 확인하거나 카톡 대신 Safari/Chrome에서 열고 다시 시도해 주세요.';
+      $('brokerRetryBtn').textContent = '다시 시도';
+      updateWelcomeConn();
+    }
+
+    function dropClient() {
+      if (connectingClient) { try { connectingClient.end(true); } catch (e) {} connectingClient = null; }
+      if (client) { try { client.end(true); } catch (e) {} client = null; }
+    }
 
     function connectBroker(index) {
+      brokerIndex = Math.abs(index || 0) % BROKERS.length;
+      failedAttempts = 0;
+      tryConnect();
+    }
+
+    function tryConnect() {
       if (!mqttReady()) {
-        setTimeout(function () { connectBroker(index); }, 350);
+        var waited = nowMs() - bootAt;
+        if ((window.__mqttLoad && window.__mqttLoad.failed) || waited > MQTT_LOAD_LIMIT_MS) {
+          showLoadError();
+          return;
+        }
+        setConn(everConnected ? 'reconnecting' : 'connecting');
+        setTimeout(tryConnect, 350);
         return;
       }
-      var url = BROKERS[index % BROKERS.length];
-      brokerIndex = index;
+
+      var info = brokerInfo(brokerIndex);
       setConn(everConnected ? 'reconnecting' : failedAttempts >= 2 ? 'offline' : 'connecting');
 
       var c;
       try {
-        c = window.mqtt.connect(url, {
+        c = window.mqtt.connect(info.url, {
           clientId: 'pickle-' + self.id.slice(0, 20) + '-' + Math.random().toString(36).slice(2, 6),
           clean: true,
           keepalive: 30,
           reconnectPeriod: 4000,
-          connectTimeout: 9000,
+          connectTimeout: BROKER_CONNECT_TIMEOUT,
           protocolVersion: 4
         });
       } catch (e) {
-        setTimeout(function () { connectBroker(index + 1); }, 1200);
+        brokerFailed();
         return;
       }
 
       var opened = false;
       var failoverTimer = setTimeout(function () {
-        if (!opened) {
-          failedAttempts++;
-          try { c.end(true); } catch (e) {}
-          connectBroker(index + 1);
-        }
-      }, 12000);
+        if (opened) return;
+        try { c.end(true); } catch (e) {}
+        brokerFailed();
+      }, BROKER_CONNECT_TIMEOUT + 3000);
 
       c.on('connect', function () {
         opened = true;
         everConnected = true;
         failedAttempts = 0;
         clearTimeout(failoverTimer);
+        if (connectingClient && connectingClient !== c) { try { connectingClient.end(true); } catch (e) {} }
+        connectingClient = c;
         client = c;
         setConn('live');
-        c.subscribe([BASE + '/p/+', BASE + '/board', BASE + '/chat'], { qos: 0 }, function () {});
-        publishPresence();
-        pub('sync', { t: 'sync-request', from: self.id, ts: nowMs() }, false);
+        /* /sync 를 빠짐없이 구독해야 신규 입장자가 기존 안건·대화를 받아온다 */
+        c.subscribe([BASE + '/p/+', BASE + '/board', BASE + '/chat', BASE + '/sync'], { qos: 0 }, function () {
+          requestSync(true);
+        });
         flushPending();
+        publishPresence();
+        requestSync(true);
         swoopStale();
+        /* 첫 요청이 유실될 수 있으니 한 번 더 (4초 뒤) */
+        setTimeout(function () { if (client === c && c.connected) requestSync(true); }, 4000);
       });
 
       c.on('reconnect', function () {
@@ -1176,11 +1310,23 @@
         if (client === c) setConn('offline');
       });
 
-      c.on('error', function () { /* mqtt.js retries; failover timer handles first connect */ });
+      c.on('error', function () { /* mqtt.js retries; the failover timer handles a dead first connect */ });
 
       c.on('message', function (topic, payload) { onMessage(topic, payload); });
+    }
 
-      if (client === null) client = c;
+    /* 한 브로커에서 BROKER_MAX_TRIES 번 실패하면 다음 브로커로 넘어간다(무한 반복 금지). */
+    function brokerFailed() {
+      failedAttempts++;
+      if (failedAttempts >= BROKER_MAX_TRIES) {
+        failedAttempts = 0;
+        brokerIndex = (brokerIndex + 1) % BROKERS.length;
+        setConn(everConnected ? 'reconnecting' : 'connecting');
+        setTimeout(tryConnect, 400);
+        return;
+      }
+      setConn(everConnected ? 'reconnecting' : 'offline');
+      setTimeout(tryConnect, 500);
     }
 
     function onMessage(topic, payload) {
@@ -1205,10 +1351,11 @@
           room: safeRoom(data.room),
           x: clamp(typeof data.x === 'number' ? data.x : 50, 2, 98),
           y: clamp(typeof data.y === 'number' ? data.y : 60, 8, 88),
-          ts: typeof data.ts === 'number' ? data.ts : nowMs()
+          ts: typeof data.ts === 'number' ? data.ts : nowMs(),
+          seen: nowMs()
         };
-        /* retained messages from someone who left long ago: ignore */
-        if (m.ts < nowMs() - PRESENCE_TTL) return;
+        /* 오래 전에 남은 retain 메시지는 무시하되, 기기 시계 오차는 PRESENCE_HARD_TTL까지 봐준다 */
+        if (m.ts < nowMs() - PRESENCE_HARD_TTL) return;
         members[id] = m;
         renderTabs();
         renderStage();
@@ -1300,7 +1447,10 @@
       var cutoff = nowMs() - PRESENCE_TTL;
       var changed = false;
       Object.keys(members).forEach(function (id) {
-        if (members[id].ts < cutoff) { delete members[id]; changed = true; }
+        var m = members[id];
+        /* 수신 시각(seen) 기준: 상대 기기의 시계가 틀려도 실시간 접속자는 살아 있게 본다 */
+        var last = (m && (m.seen || m.ts)) || 0;
+        if (last < cutoff) { delete members[id]; changed = true; }
       });
       if (changed) { renderStage(); renderTabs(); renderRoomMembers(); }
     }
@@ -1323,6 +1473,7 @@
         btn.classList.toggle('active', btn.getAttribute('data-room') === currentRoom);
       });
       $('stageTitle').textContent = ROOM_TITLE[currentRoom];
+      updateWelcomeConn();
     }
 
     function renderStage() {
@@ -1854,6 +2005,8 @@
       selectedConsonant = self.consonant;
       selectedColor = self.color;
       renderPickers();
+      $('welcomeHint').style.display = isWelcome ? 'block' : 'none';
+      updateWelcomeConn();
       modalEl.classList.add('open');
       setTimeout(function () { try { $('profName').focus(); } catch (e) {} }, 60);
     }
@@ -1869,6 +2022,7 @@
       persist();
       modalEl.classList.remove('open');
       publishPresence();
+      requestSync(true);
       renderAll();
       if (isWelcome) toast('환영해요, ' + name + '! 위 초대 링크로 친구 피클도 불러 보세요.');
       else toast('내 피클을 저장했어요!');
@@ -1922,6 +2076,15 @@
     });
 
     $('inviteBtn').addEventListener('click', copyInvite);
+    $('brokerRetryBtn').addEventListener('click', function () {
+      dropClient();
+      if (!mqttReady() && window.__mqttLoad && window.__mqttLoad.failed) {
+        bootAt = nowMs();
+        if (window.__pkLoadMqtt) window.__pkLoadMqtt();
+      }
+      connectBroker(0);
+      toast('A·EMQX 브로커로 다시 연결해 볼게요');
+    });
     $('openProfileBtn').addEventListener('click', function () { openProfile(false); });
     $('closeProfileBtn').addEventListener('click', function () { modalEl.classList.remove('open'); });
     $('saveProfileBtn').addEventListener('click', saveProfile);
@@ -1941,7 +2104,8 @@
     window.addEventListener('online', function () {
       setConn(everConnected ? 'reconnecting' : 'connecting');
       if (client && client.reconnect) { try { client.reconnect(); } catch (e) {} }
-      else connectBroker(brokerIndex);
+      else connectBroker(mqttReady() ? brokerIndex : 0);
+      requestSync(true);
     });
     window.addEventListener('offline', function () { setConn('offline'); });
 
