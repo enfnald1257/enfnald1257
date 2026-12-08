@@ -3,22 +3,26 @@
 초대 링크만 열면 바로 입장하는 픽셀 도트 오피스 웹앱입니다.
 오피스 맵 전체 · 회의실 · 작업실을 오가며 다른 피클들과 실시간으로 함께 씁니다.
 
-- 접속 주소: https://enfnald1257.github.io/pickle-office/
-- 회의실 바로가기: https://enfnald1257.github.io/pickle-office/?room=meeting
-- 작업실 바로가기: https://enfnald1257.github.io/pickle-office/?room=studio
+- 접속 주소: https://enfnald1257.github.io/enfnald1257/
+- 회의실 바로가기: https://enfnald1257.github.io/enfnald1257/?room=meeting
+- 작업실 바로가기: https://enfnald1257.github.io/enfnald1257/?room=studio
+
+> 이 사이트는 `enfnald1257/enfnald1257` 저장소의 `gh-pages` 브랜치로 배포됩니다.
+> (`pickle-office` 라는 이름의 저장소는 아직 Pages가 꺼져 있어 아무것도 서빙하지 않습니다.)
 
 ## 무엇을 할 수 있나요
 
 - 🏢 **오피스 맵 전체 / 🗣️ 회의실 / 💻 작업실** 세 공간을 상단 탭으로 바로 전환
 - 바닥을 탭하면 내 피클(한글 자음 캐릭터)이 그 자리로 걸어갑니다
-- 👾 **내 피클 꾸미기**: 이름 · 자음 · 컬러 · 한 줄 상태
+- 👾 **내 피클 꾸미기**: 이름(기본 SM) · 자음 14종 · 컬러 8종 · 한 줄 상태
 - 📋 **회의실 공동 화이트보드**: 안건 추가 · 체크 · 삭제가 모두에게 실시간 반영
-- 💬 **비서실 실시간 톡**: 카카오톡 스타일 말풍선, 방별 대화 필터, 참여자 배지
+- 💬 **비서실 실시간 톡**: 카카오톡 스타일 말풍선(내 메시지 오른쪽 강조색 / 남의 메시지 왼쪽 아바타·이름·시간),
+  방별 대화 필터(이 방 대화 ↔ 전체 톡 보기), 방 참여자 배지, 채팅 시 맵 캐릭터 머리 위 말풍선
 - 🔗 **초대 링크 복사**: 지금 보고 있는 방 링크가 그대로 복사됩니다
 
 ## 어떻게 실시간으로 연결되나요
 
-서버도 DB도 없이, 무료 공개 MQTT 브로커(EMQX / HiveMQ)의 WebSocket 위에서
+서버도 DB도 없이, 무료 공개 MQTT 브로커(EMQX 1순위 / HiveMQ 2순위)의 WebSocket 위에서
 `pickle-office/enfnald1257/v1/` 토픽으로 접속자 위치 · 상태 · 채팅 · 안건을 주고받습니다.
 연결이 끊겨도 localStorage에 마지막 상태를 남겨 화면이 깨지지 않고,
 다시 연결되면 자동으로 맞춰집니다.
@@ -28,11 +32,12 @@
 이름 · 상태 · 안건 · 채팅 등 모든 사용자 입력은 `textContent`로만 그려서
 스크립트가 실행되지 않습니다(XSS 방지). 컬러 값도 화이트리스트로 검증합니다.
 
-## 로컬에서 열기
-
-`index.html` 하나로 동작하는 정적 페이지입니다. 아무 정적 서버로 열면 됩니다.
+## 고치고 다시 올리기
 
 ```bash
-python3 -m http.server 8000
-# http://localhost:8000
+# 저장소: enfnald1257/enfnald1257 의 gh-pages 브랜치가 실제 서빙 중
+cd pickle-office
+# index.html 수정 후
+git add -A && git commit -m "update"
+git push origin gh-pages    # 1분 뒤 사이트에 반영
 ```
